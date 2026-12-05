@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Brief with Proof</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --text:#1d1d1b; --muted:#6b6b66; --line:#e2e2dd; --accent:#1f5eff;
+          --ok:#14803c; --okbg:#e3f5ea; --bad:#b42318; --badbg:#fde8e6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#151515; --card:#1f1f1e; --text:#ececea; --muted:#9a9a94; --line:#33332f; --accent:#6d94ff;
+            --ok:#5fd08a; --okbg:#173324; --bad:#ff8f84; --badbg:#3a1b18; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.55 system-ui, -apple-system, Segoe UI, sans-serif; }
+  main { max-width:900px; margin:0 auto; padding:32px 20px 80px; }
+  h1 { font-size:1.6rem; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  label { font-weight:600; font-size:.9rem; display:block; margin-bottom:6px; }
+  input, textarea, select { width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:8px;
+          background:var(--bg); color:var(--text); font:inherit; }
+  textarea { min-height:110px; resize:vertical; }
+  .src { border-top:1px dashed var(--line); padding-top:14px; margin-top:14px; }
+  .src:first-of-type { border-top:0; padding-top:0; margin-top:0; }
+  button { font:inherit; padding:10px 18px; border-radius:8px; border:1px solid var(--line); background:var(--card);
+           color:var(--text); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button:disabled { opacity:.55; cursor:wait; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+  .err { color:var(--bad); background:var(--badbg); padding:10px 14px; border-radius:8px; margin-top:12px; }
+  .stats { font-weight:600; }
+  .brief p { margin:0 0 .8em; }
+  .tag { font-size:.75rem; color:var(--accent); vertical-align:super; margin-left:2px; }
+  mark { background:var(--badbg); color:var(--bad); padding:1px 3px; border-radius:4px; }
+  .table-wrap { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:.9rem; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:99px; font-size:.75rem; font-weight:600; white-space:nowrap; }
+  .badge.ok { background:var(--okbg); color:var(--ok); }
+  .badge.bad { background:var(--badbg); color:var(--bad); }
+  .small { font-size:.82rem; color:var(--muted); }
+  ul { margin:.3em 0 0; padding-left:1.2em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>One-Page Market Brief with Proof</h1>
+  <p class="sub">Paste your sources. The AI drafts a brief, then plain code checks every figure against the source text.
+  Nothing is published until you review it.</p>
+
+  <div class="card">
+    <label for="topic">Topic</label>
+    <input id="topic" value="EV two-wheeler market in India">
+  </div>
+
+  <div class="card">
+    <label>Sources (paste public article or report text only, no personal data)</label>
+    <div id="sources"></div>
+    <div class="row">
+      <button type="button" id="addBtn">+ Add source</button>
+      <button type="button" class="primary" id="goBtn">Generate brief</button>
+    </div>
+    <div id="error"></div>
+  </div>
+
+  <div id="results" hidden>
+    <div class="card"><div class="stats" id="stats"></div></div>
+    <div class="card brief"><h2 style="margin-top:0">Brief</h2><div id="brief"></div>
+      <div class="small">Highlighted sentences contain a figure that failed verification. Review before using.</div></div>
+    <div class="card"><h2 style="margin-top:0">Verification table</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Figure</th><th>Sentence</th><th>Source quote</th><th>Status</th><th>Your action</th></tr></thead>
+        <tbody id="rows"></tbody></table></div>
+      <div class="row"><button type="button" id="csvBtn">Download CSV</button></div></div>
+    <div class="card"><h2 style="margin-top:0">Sources</h2><ul id="srclist"></ul></div>
+  </div>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let lastData = null;
+
+function addSource(url = "", text = "") {
+  const d = document.createElement("div");
+  d.className = "src";
+  const u = document.createElement("input");
+  u.placeholder = "Source URL"; u.value = url; u.className = "u";
+  const t = document.createElement("textarea");
+  t.placeholder = "Paste the article/report text here"; t.value = text; t.className = "t";
+  t.style.marginTop = "8px";
+  d.append(u, t);
+  $("#sources").appendChild(d);
+}
+for (let i = 0; i < 3; i++) addSource();
+$("#addBtn").onclick = () => { if (document.querySelectorAll(".src").length < 10) addSource(); };
+
+$("#goBtn").onclick = async () => {
+  const btn = $("#goBtn");
+  $("#error").innerHTML = "";
+  const sources = [...document.querySelectorAll(".src")].map((d) => ({
+    url: d.querySelector(".u").value, text: d.querySelector(".t").value,
+  }));
+  btn.disabled = true; btn.textContent = "Working... (can take 1-2 min on free tier)";
+  try {
+    const res = await fetch("/api/generate", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic: $("#topic").value, sources }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Something went wrong");
+    lastData = data; render(data);
+  } catch (e) {
+    const div = document.createElement("div");
+    div.className = "err"; div.textContent = e.message;
+    $("#error").appendChild(div);
+  } finally {
+    btn.disabled = false; btn.textContent = "Generate brief";
+  }
+};
+
+function render(data) {
+  $("#results").hidden = false;
+  const brief = $("#brief"); brief.replaceChildren();
+  const p = document.createElement("p");
+  data.sentences.forEach((s) => {
+    const span = document.createElement(s.flagged ? "mark" : "span");
+    span.textContent = s.text + " ";
+    p.appendChild(span);
+    s.fact_ids.forEach((id) => {
+      const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = "[" + id + "]";
+      p.appendChild(tag);
+    });
+    p.appendChild(document.createTextNode(" "));
+  });
+  brief.appendChild(p);
+
+  const tbody = $("#rows"); tbody.replaceChildren();
+  data.rows.forEach((r, i) => {
+    const tr = document.createElement("tr");
+    const ok = r.status === "VERIFIED";
+    [r.number, r.sentence, r.quote || "(none)"].forEach((v) => {
+      const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+    });
+    const tdS = document.createElement("td");
+    const b = document.createElement("span");
+    b.className = "badge " + (ok ? "ok" : "bad"); b.textContent = r.status.replaceAll("_", " ");
+    tdS.appendChild(b); tr.appendChild(tdS);
+    const tdA = document.createElement("td");
+    const sel = document.createElement("select");
+    ["", "kept", "corrected", "removed"].forEach((v) => {
+      const o = document.createElement("option"); o.value = v; o.textContent = v || "-"; sel.appendChild(o);
+    });
+    sel.onchange = () => { r.action = sel.value; updateStats(); };
+    tdA.appendChild(sel); tr.appendChild(tdA);
+    tbody.appendChild(tr);
+  });
+
+  const ul = $("#srclist"); ul.replaceChildren();
+  data.sources.forEach((s) => {
+    const li = document.createElement("li"); li.textContent = s.id + ": " + s.url; ul.appendChild(li);
+  });
+  updateStats();
+  $("#results").scrollIntoView({ behavior: "smooth" });
+}
+
+function updateStats() {
+  const rows = lastData.rows;
+  const verified = rows.filter((r) => r.status === "VERIFIED").length;
+  const c = rows.filter((r) => r.action === "corrected").length;
+  const rm = rows.filter((r) => r.action === "removed").length;
+  $("#stats").textContent =
+    `Out of ${rows.length} figures: ${verified} verified automatically, ${rows.length - verified} flagged. ` +
+    `Your review so far: ${c} corrected, ${rm} removed.`;
+}
+
+$("#csvBtn").onclick = () => {
+  const esc = (v) => '"' + String(v ?? "").replaceAll('"', '""') + '"';
+  const head = ["number", "sentence", "fact_ids", "quote", "source_url", "status", "human_action"];
+  const lines = [head.join(",")].concat(
+    lastData.rows.map((r) => [r.number, r.sentence, r.fact_ids, r.quote, r.source_url, r.status, r.action || ""].map(esc).join(","))
+  );
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+  a.download = "verification.csv"; a.click();
+};
+</script>
+</body>
+</html>
