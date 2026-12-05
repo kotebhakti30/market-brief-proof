@@ -1,5 +1,5 @@
 # One-Page Market Brief with Proof
-
+**Live demo:** https://your-market-brief-link-here
 A web app that turns pasted public sources into a one-page market brief where every figure
 is checked against its source text by plain Python (not by another AI opinion).
 
