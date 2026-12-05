@@ -1,7 +1,6 @@
 # Exception Flagger: Portfolio Write-up
 
 **Video walkthrough (about 1 minute):** https://drive.google.com/file/d/1U-XLkYGxCsayPaizqCQdrSAPUsRUxZrb/view?usp=sharing
-**Code:** https://github.com/kotebhakti30/exception-flagger
 
 ## 1. Project in plain English
 Finance teams spend hours hunting for mistakes in spreadsheets. You give this website an expenses file and it highlights the rows a person should check: duplicates, blank cells, wrong date formats, negative amounts, unknown categories and unusually large amounts. It explains every flag and never changes the data itself. The file stays in your browser and is not uploaded.
