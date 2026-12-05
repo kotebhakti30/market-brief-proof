@@ -1,5 +1,5 @@
 # One-Page Market Brief with Proof
-**Live demo:** https://market-brief-proof.vercel.app/
+**Live demo:** https://market-brief-proof.vercel.app/ |  **Portfolio write-up:** [PORTFOLIO.md](Exception-Flagger_PORTFOLIO.md)
 A web app that turns pasted public sources into a one-page market brief where every figure
 is checked against its source text by plain Python (not by another AI opinion).
 
